@@ -15,18 +15,26 @@ import {
   type SearchRequest,
   type SongMatch,
 } from './lib/api';
+import type { Collection } from './data/collections';
 import { newForm } from './lib/form';
 import { truncate } from './lib/songs';
 
 interface PendingSearch {
   id: number;
   label: string;
+  collection: Collection;
   controller: AbortController;
 }
+
+/** Song details by lower-case title. */
+type Catalogue = ReadonlyMap<string, CatalogueSong>;
+
+const NO_DETAILS: Catalogue = new Map();
 
 interface FinishedSearch {
   id: number;
   label: string;
+  collection: Collection;
   matches: SongMatch[];
 }
 
@@ -39,8 +47,8 @@ export function App() {
   const [composing, setComposing] = useState(false);
   const [error, setError] = useState<ErrorNotice>();
   const [announcement, setAnnouncement] = useState('');
-  const [catalogue, setCatalogue] = useState<ReadonlyMap<string, CatalogueSong>>(new Map());
-  const [detailsMissing, setDetailsMissing] = useState(false);
+  /** Details for each collection searched so far, by collection key. */
+  const [catalogues, setCatalogues] = useState<Record<string, Catalogue | 'failed'>>({});
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -51,23 +59,7 @@ export function App() {
   const result = finished.find((search) => search.id === viewId);
   const loading = pending && pending.id === viewId ? pending : undefined;
   const home = !result && !loading;
-
-  // Artist, year and lyrics. Results still work without them, so a failure is only a note.
-  const hasCatalogue = catalogue.size > 0;
-  useEffect(() => {
-    if (hasCatalogue) return;
-    const controller = new AbortController();
-    fetchCatalogue(controller.signal)
-      .then((songs) => {
-        setCatalogue(new Map(songs.map((song) => [song.name.toLowerCase(), song])));
-        setDetailsMissing(false);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDetailsMissing(true);
-      });
-    return () => controller.abort();
-    // Tries again after each search if it hasn't loaded yet.
-  }, [hasCatalogue, finished.length]);
+  const catalogue = result && catalogues[result.collection.key];
 
   // Searches are only kept in memory. Browsers show their own wording for this warning.
   const hasSearches = finished.length > 0 || pending !== undefined;
@@ -99,18 +91,32 @@ export function App() {
       : 'SelahSearch';
   }, [shown, loading]);
 
-  async function search(label: string, request: SearchRequest) {
+  // Artist, year and lyrics. Results still work without them, so a failure is only a note.
+  async function loadCatalogue(key: string) {
+    if (catalogues[key] instanceof Map) return;
+    let loaded: Catalogue | 'failed';
+    try {
+      const songs = await fetchCatalogue(key, new AbortController().signal);
+      loaded = new Map(songs.map((song) => [song.name.toLowerCase(), song]));
+    } catch {
+      loaded = 'failed';
+    }
+    setCatalogues((all) => ({ ...all, [key]: loaded }));
+  }
+
+  async function search(label: string, collection: Collection, request: SearchRequest) {
     const id = nextId.current++;
     const controller = new AbortController();
-    setPending({ id, label, controller });
+    setPending({ id, label, collection, controller });
     setViewId(id);
     setComposing(false);
     setError(undefined);
     setAnnouncement(`Searching for ${truncate(label)}. This can take up to 5 minutes.`);
+    void loadCatalogue(collection.key);
 
     try {
-      const matches = await searchSongs(request, controller.signal);
-      setFinished((searches) => [{ id, label, matches }, ...searches]);
+      const matches = await searchSongs(collection.key, request, controller.signal);
+      setFinished((searches) => [{ id, label, collection, matches }, ...searches]);
       setAnnouncement(`Results for ${truncate(label)} are ready: ${matches.length} songs.`);
     } catch (problem) {
       if (viewIdRef.current === id) setViewId(undefined);
@@ -120,7 +126,7 @@ export function App() {
         setError({
           title: "Your search didn't finish",
           message: errorMessage(problem),
-          retry: () => search(label, request),
+          retry: () => search(label, collection, request),
         });
       }
     } finally {
@@ -146,12 +152,7 @@ export function App() {
   }
 
   const panel = (
-    <SearchPanel
-      form={form}
-      onChange={setForm}
-      onSearch={search}
-      busy={pending !== undefined}
-    />
+    <SearchPanel form={form} onChange={setForm} onSearch={search} busy={pending !== undefined} />
   );
 
   return (
@@ -165,10 +166,7 @@ export function App() {
       <Sidebar
         open={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
-        items={[
-          ...(pending ? [{ id: pending.id, label: pending.label, searching: true }] : []),
-          ...finished,
-        ]}
+        items={[...(pending ? [{ ...pending, searching: true }] : []), ...finished]}
         currentId={viewId}
         onSelect={select}
       />
@@ -223,9 +221,10 @@ export function App() {
               </div>
               <Results
                 label={result.label}
+                collection={result.collection.name}
                 matches={result.matches}
-                catalogue={catalogue}
-                detailsMissing={detailsMissing}
+                catalogue={catalogue === 'failed' || !catalogue ? NO_DETAILS : catalogue}
+                detailsMissing={catalogue === 'failed'}
                 headingRef={headingRef}
               />
             </>

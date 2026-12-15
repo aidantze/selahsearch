@@ -26,8 +26,8 @@ npm run dev      # http://localhost:5173, using the live API
 | `npm run build` | Type check and production build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 
-To use a different backend or song collection, copy `.env.example` to `.env.local` and edit it.
-These values are built into the public site, so never put secrets in them.
+To use a different backend, copy `.env.example` to `.env.local` and edit it.
+This value is built into the public site, so never put secrets in it.
 
 ## How it works
 
@@ -44,6 +44,8 @@ These values are built into the public site, so never put secrets in them.
 | `POST /songs/matches/v1` | Passage Matching |
 | `POST /text/matches/v1` | Text Matching |
 
+- **Song collections** are listed in `src/data/collections.ts`. The API has no route for them, so add
+  new ones there. The first is the default.
 - **Passages** are checked in the browser against `src/data/bible.ts`, which holds the number of
   verses in every chapter, counted from the API's own Bible text.
 - **Waiting:** a search allows 6 minutes and asks again if the browser drops the connection or the
@@ -57,7 +59,7 @@ src/
   App.tsx        Which screen is showing, the search history and running searches
   components/    Interface pieces
   lib/           Passage parsing, API client, form and result logic, with tests
-  data/bible.ts  Books, chapters and verse counts
+  data/          Song collections, and Bible books with their verse counts
 ```
 
 ## Deploying to Cloudflare

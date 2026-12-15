@@ -2,7 +2,7 @@ import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
 const STYLES = {
   pill: {
-    list: 'inline-flex rounded-full border border-selah-border bg-selah-stone p-1',
+    list: 'inline-flex gap-2 rounded-full border border-selah-border bg-selah-stone p-1',
     tab: 'min-h-10 whitespace-nowrap rounded-full px-2.5 text-[0.8125rem] font-semibold transition-colors sm:px-6 sm:text-sm',
     on: 'bg-selah-primary text-white',
     off: 'text-selah-primary hover:bg-selah-bgStart',

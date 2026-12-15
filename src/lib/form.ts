@@ -1,4 +1,6 @@
+import { COLLECTIONS, type Collection } from '../data/collections';
 import type { SearchRequest } from './api';
+import { findCollection } from './collections';
 import {
   emptySelection,
   formatPassages,
@@ -10,6 +12,8 @@ import {
 
 /** Everything typed into the search form. Kept by App so it survives the form being hidden. */
 export interface SearchForm {
+  /** The text in the collection field, which applies to every type of search. */
+  collection: string;
   kind: 'passage' | 'text';
   entry: 'configure' | 'typed';
   drafts: PassageDraft[];
@@ -24,14 +28,26 @@ export function newDraft(): PassageDraft {
 }
 
 export function newForm(): SearchForm {
-  return { kind: 'passage', entry: 'configure', drafts: [newDraft()], references: '', text: '' };
+  return {
+    collection: COLLECTIONS[0].name,
+    kind: 'passage',
+    entry: 'configure',
+    drafts: [newDraft()],
+    references: '',
+    text: '',
+  };
 }
 
 /** Builds the search from the form, or returns undefined if something still needs fixing. */
-export function buildSearch(form: SearchForm): { label: string; request: SearchRequest } | undefined {
+export function buildSearch(
+  form: SearchForm,
+): { label: string; collection: Collection; request: SearchRequest } | undefined {
+  const collection = findCollection(form.collection);
+  if (!collection) return undefined;
+
   if (form.kind === 'text') {
     const text = form.text.trim();
-    return text ? { label: text, request: { kind: 'text', text } } : undefined;
+    return text ? { label: text, collection, request: { kind: 'text', text } } : undefined;
   }
 
   let passages: Passage[] = [];
@@ -46,5 +62,5 @@ export function buildSearch(form: SearchForm): { label: string; request: SearchR
       passages.push(...result.passages);
     }
   }
-  return { label: formatPassages(passages), request: { kind: 'passage', passages } };
+  return { label: formatPassages(passages), collection, request: { kind: 'passage', passages } };
 }

@@ -1,9 +1,11 @@
+import type { Collection } from '../data/collections';
 import { truncate } from '../lib/songs';
 import { Icon } from './icons';
 
 export interface SidebarItem {
   id: number;
   label: string;
+  collection: Collection;
   searching?: boolean;
 }
 
@@ -48,22 +50,32 @@ export function Sidebar({
           <Icon name={open ? 'left' : 'right'} />
         </button>
         {open && (
-          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-4 pt-1">
-            {items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(item.id)}
-                  aria-current={item.id === currentId ? 'page' : undefined}
-                  title={truncate(item.label, 200)}
-                  className="min-h-11 w-full truncate rounded-lg px-3 text-left text-sm hover:bg-white/10 focus-visible:outline-offset-0 focus-visible:outline-selah-accent aria-[current=page]:bg-white/15"
-                >
-                  {item.searching && <span className="text-white/75">Searching: </span>}
-                  {truncate(item.label, 80)}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <h2 className="px-5 pb-2 pt-1 text-sm font-semibold text-white/75">
+              Previous Searches
+            </h2>
+            <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-4 pt-1">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(item.id)}
+                    aria-current={item.id === currentId ? 'page' : undefined}
+                    title={`${truncate(item.label, 200)} (${item.collection.name})`}
+                    className="min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 focus-visible:outline-offset-0 focus-visible:outline-selah-accent aria-[current=page]:bg-white/15"
+                  >
+                    <span className="block truncate">
+                      {item.searching && <span className="text-white/75">Searching: </span>}
+                      {truncate(item.label, 80)}
+                    </span>
+                    <span className="block truncate text-xs text-white/75">
+                      {item.collection.name}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </nav>
     </div>

@@ -3,7 +3,6 @@ import type { Passage } from './passages';
 const BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'https://selahsearch.onrender.com'
 ).replace(/\/+$/, '');
-const COLLECTION = import.meta.env.VITE_COLLECTION || 'marsfield_cc';
 
 const MINUTE = 60_000;
 /** Waking the backend and its model can take 5 minutes, so allow a little more. */
@@ -116,9 +115,12 @@ export async function checkHealth(signal: AbortSignal): Promise<void> {
 }
 
 /** Artist, year and lyrics for every song. Search results only carry names, scores and themes. */
-export async function fetchCatalogue(signal: AbortSignal): Promise<CatalogueSong[]> {
+export async function fetchCatalogue(
+  collection: string,
+  signal: AbortSignal,
+): Promise<CatalogueSong[]> {
   const response = await request(
-    `/songs/v1?collection=${encodeURIComponent(COLLECTION)}`,
+    `/songs/v1?collection=${encodeURIComponent(collection)}`,
     {},
     signal,
   );
@@ -127,6 +129,7 @@ export async function fetchCatalogue(signal: AbortSignal): Promise<CatalogueSong
 }
 
 export async function searchSongs(
+  collection: string,
   search: SearchRequest,
   signal: AbortSignal,
 ): Promise<SongMatch[]> {
@@ -135,7 +138,7 @@ export async function searchSongs(
       ? [
           '/songs/matches/v1',
           {
-            collection: COLLECTION,
+            collection,
             // Always send exact verses. The backend misreads some overlaps when they are missing.
             passages: search.passages.map((p) => ({
               book: p.book,
@@ -146,7 +149,7 @@ export async function searchSongs(
             })),
           },
         ]
-      : ['/text/matches/v1', { collection: COLLECTION, text: search.text }];
+      : ['/text/matches/v1', { collection, text: search.text }];
 
   const response = await request(
     path,

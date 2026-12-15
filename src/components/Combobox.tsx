@@ -103,7 +103,12 @@ export function Combobox({
             setActive(event.target.value.trim() ? 0 : -1);
             setOpen(true);
           }}
-          onClick={() => !open && show()}
+          onClick={(event) => {
+            if (open) return;
+            show();
+            // Ready to type over, so a filled-in field can be searched straight away.
+            event.currentTarget.select();
+          }}
           onKeyDown={onKeyDown}
           onBlur={() => {
             setOpen(false);

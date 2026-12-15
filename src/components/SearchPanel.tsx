@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { SearchRequest } from '../lib/api';
+import type { Collection } from '../data/collections';
+import { findCollection, suggestCollections } from '../lib/collections';
 import { buildSearch, newDraft, type SearchForm } from '../lib/form';
 import { formatPassages, parseReferences, resolveDraft } from '../lib/passages';
+import { Combobox } from './Combobox';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './icons';
 import { PassageCard } from './PassageCard';
@@ -16,7 +19,7 @@ export function SearchPanel({
 }: {
   form: SearchForm;
   onChange: (form: SearchForm) => void;
-  onSearch: (label: string, request: SearchRequest) => void;
+  onSearch: (label: string, collection: Collection, request: SearchRequest) => void;
   busy: boolean;
 }) {
   const id = useId();
@@ -36,12 +39,18 @@ export function SearchPanel({
   const references = parseReferences(form.references);
   const referencesError = tried.has('typed') && !references.ok ? references.error : '';
   const textError = tried.has('text') && !form.text.trim() ? 'Enter some text to match.' : '';
+  const collection = findCollection(form.collection);
+  const collectionError =
+    !collection && current.some((key) => tried.has(key))
+      ? 'Choose a collection from the list.'
+      : '';
   const needsFixing =
-    form.kind === 'text'
+    collectionError ||
+    (form.kind === 'text'
       ? textError
       : form.entry === 'typed'
         ? referencesError
-        : form.drafts.some((draft) => tried.has(draft.id) && !resolveDraft(draft).ok);
+        : form.drafts.some((draft) => tried.has(draft.id) && !resolveDraft(draft).ok));
 
   useEffect(() => {
     if (failures) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -52,7 +61,7 @@ export function SearchPanel({
     if (busy) return;
     if (search) {
       setTried(new Set());
-      onSearch(search.label, search.request);
+      onSearch(search.label, search.collection, search.request);
     } else {
       setTried(new Set([...tried, ...current]));
       setFailures(failures + 1);
@@ -76,6 +85,25 @@ export function SearchPanel({
     focusBook(Math.max(0, Math.min(index, drafts.length - 1)));
   }
 
+  const collectionField = (
+    <div className="mb-5 text-left">
+      <Combobox
+        label="Song collection"
+        placeholder="Select a collection"
+        required
+        value={form.collection}
+        onChange={(text) => onChange({ ...form, collection: text })}
+        onCommit={(text) => {
+          const name = findCollection(text)?.name;
+          if (name && name !== text) onChange({ ...form, collection: name });
+        }}
+        options={suggestCollections(form.collection)}
+        emptyText="No matching collection"
+        error={collectionError}
+      />
+    </div>
+  );
+
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 text-center sm:px-6">
       <h1 className="font-serif text-5xl tracking-tight sm:text-6xl">SelahSearch</h1>
@@ -97,6 +125,7 @@ export function SearchPanel({
         >
           {form.kind === 'text' ? (
             <div className="text-left">
+              {collectionField}
               <label htmlFor={`${id}-text`} className="mb-1.5 block text-sm font-semibold">
                 Themes, sermon notes or any other text
               </label>
@@ -150,6 +179,7 @@ export function SearchPanel({
                 )
               }
             >
+              {collectionField}
               {form.entry === 'configure' ? (
                 <ul className="space-y-4">
                   {form.drafts.map((draft, index) => (

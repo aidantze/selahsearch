@@ -19,12 +19,14 @@ export function ResultsHeading({ label, ref }: { label: string; ref?: Ref<HTMLHe
 
 export function Results({
   label,
+  collection,
   matches,
   catalogue,
   detailsMissing,
   headingRef,
 }: {
   label: string;
+  collection: string;
   matches: SongMatch[];
   /** Song details by lower-case title. */
   catalogue: ReadonlyMap<string, CatalogueSong>;
@@ -35,6 +37,7 @@ export function Results({
   return (
     <section className="mx-auto w-full max-w-4xl px-4 pb-10 pt-4 sm:px-6">
       <ResultsHeading label={label} ref={headingRef} />
+      <p className="mt-1 text-sm text-selah-muted">{collection}</p>
       {matches.length === 0 && <p className="mt-6">No songs matched. Try a different search.</p>}
       {detailsMissing && (
         <p className="mt-3 text-sm text-selah-muted">
