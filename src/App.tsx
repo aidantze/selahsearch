@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState } from 'react';
+import { ApiStatus } from './components/ApiStatus';
+import { ErrorPopup, type ErrorNotice } from './components/ErrorPopup';
+import { Icon } from './components/icons';
+import { Loading } from './components/Loading';
+import { Logo } from './components/Logo';
+import { Results } from './components/Results';
+import { SearchPanel } from './components/SearchPanel';
+import { Sidebar } from './components/Sidebar';
+import {
+  errorMessage,
+  fetchCatalogue,
+  searchSongs,
+  type CatalogueSong,
+  type SearchRequest,
+  type SongMatch,
+} from './lib/api';
+import { newForm } from './lib/form';
+import { truncate } from './lib/songs';
+
+interface PendingSearch {
+  id: number;
+  label: string;
+  controller: AbortController;
+}
+
+interface FinishedSearch {
+  id: number;
+  label: string;
+  matches: SongMatch[];
+}
+
+export function App() {
+  const [form, setForm] = useState(newForm);
+  const [finished, setFinished] = useState<FinishedSearch[]>([]);
+  const [pending, setPending] = useState<PendingSearch>();
+  /** The search on screen. Undefined shows the home page. */
+  const [viewId, setViewId] = useState<number>();
+  const [composing, setComposing] = useState(false);
+  const [error, setError] = useState<ErrorNotice>();
+  const [announcement, setAnnouncement] = useState('');
+  const [catalogue, setCatalogue] = useState<ReadonlyMap<string, CatalogueSong>>(new Map());
+  const [detailsMissing, setDetailsMissing] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const nextId = useRef(1);
+  const viewIdRef = useRef(viewId);
+  viewIdRef.current = viewId;
+
+  const result = finished.find((search) => search.id === viewId);
+  const loading = pending && pending.id === viewId ? pending : undefined;
+  const home = !result && !loading;
+
+  // Artist, year and lyrics. Results still work without them, so a failure is only a note.
+  const hasCatalogue = catalogue.size > 0;
+  useEffect(() => {
+    if (hasCatalogue) return;
+    const controller = new AbortController();
+    fetchCatalogue(controller.signal)
+      .then((songs) => {
+        setCatalogue(new Map(songs.map((song) => [song.name.toLowerCase(), song])));
+        setDetailsMissing(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDetailsMissing(true);
+      });
+    return () => controller.abort();
+    // Tries again after each search if it hasn't loaded yet.
+  }, [hasCatalogue, finished.length]);
+
+  // Searches are only kept in memory. Browsers show their own wording for this warning.
+  const hasSearches = finished.length > 0 || pending !== undefined;
+  useEffect(() => {
+    if (!hasSearches) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasSearches]);
+
+  // Move to the new content when the view changes, so keyboard and screen reader users follow it.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (viewId !== undefined) {
+      headingRef.current?.focus({ preventScroll: true });
+    } else if (nextId.current > 1 && document.activeElement === document.body) {
+      // The cancelled or failed search held the focus.
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
+  }, [viewId, result !== undefined]);
+
+  const shown = result ?? loading;
+  useEffect(() => {
+    document.title = shown
+      ? `${loading ? 'Searching' : 'Results'}: ${truncate(shown.label)} | SelahSearch`
+      : 'SelahSearch';
+  }, [shown, loading]);
+
+  async function search(label: string, request: SearchRequest) {
+    const id = nextId.current++;
+    const controller = new AbortController();
+    setPending({ id, label, controller });
+    setViewId(id);
+    setComposing(false);
+    setError(undefined);
+    setAnnouncement(`Searching for ${truncate(label)}. This can take up to 5 minutes.`);
+
+    try {
+      const matches = await searchSongs(request, controller.signal);
+      setFinished((searches) => [{ id, label, matches }, ...searches]);
+      setAnnouncement(`Results for ${truncate(label)} are ready: ${matches.length} songs.`);
+    } catch (problem) {
+      if (viewIdRef.current === id) setViewId(undefined);
+      if (controller.signal.aborted) {
+        setAnnouncement('Search cancelled.');
+      } else {
+        setError({
+          title: "Your search didn't finish",
+          message: errorMessage(problem),
+          retry: () => search(label, request),
+        });
+      }
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  function select(id: number | undefined) {
+    setViewId(id);
+    setComposing(false);
+    if (window.innerWidth < 768) setSidebarOpen(false);
+  }
+
+  function toggleComposer() {
+    setComposing(!composing);
+    if (composing) return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() =>
+      composerRef.current?.querySelector<HTMLElement>('[role="tab"][tabindex="0"]')?.focus({
+        preventScroll: true,
+      }),
+    );
+  }
+
+  const panel = (
+    <SearchPanel
+      form={form}
+      onChange={setForm}
+      onSearch={search}
+      busy={pending !== undefined}
+    />
+  );
+
+  return (
+    <div className="flex min-h-dvh bg-selah-gradient">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-16 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-selah-surface focus:px-4 focus:py-2"
+      >
+        Skip to main content
+      </a>
+      <Sidebar
+        open={sidebarOpen}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
+        items={[
+          ...(pending ? [{ id: pending.id, label: pending.label, searching: true }] : []),
+          ...finished,
+        ]}
+        currentId={viewId}
+        onSelect={select}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex min-h-[4.5rem] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <button type="button" onClick={() => select(undefined)} className="rounded-lg">
+            <Logo className="h-11 sm:h-12" />
+            <span className="sr-only">SelahSearch home</span>
+          </button>
+          {result && (
+            <button
+              type="button"
+              onClick={toggleComposer}
+              aria-expanded={composing}
+              aria-controls="composer"
+              aria-label={composing ? 'Close new search' : 'New search'}
+              title={composing ? 'Close new search' : 'New search'}
+              className="icon-btn btn-primary"
+            >
+              <Icon
+                name="plus"
+                className={`h-5 w-5 transition-transform duration-200 ${composing ? 'rotate-45' : ''}`}
+              />
+            </button>
+          )}
+        </header>
+
+        <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+          {home && <div className="sm:pt-[5vh]">{panel}</div>}
+          {!home && !composing && <h1 className="sr-only">SelahSearch</h1>}
+          {loading && (
+            <Loading
+              label={loading.label}
+              onCancel={() => loading.controller.abort(new DOMException('Cancelled', 'AbortError'))}
+              headingRef={headingRef}
+            />
+          )}
+          {result && (
+            <>
+              {/* Animates open by growing the grid row, pushing the results down. */}
+              <div
+                id="composer"
+                ref={composerRef}
+                inert={!composing}
+                className={`grid transition-[grid-template-rows] duration-300 ${composing ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+              >
+                <div className={`min-h-0 ${composing ? '' : 'overflow-hidden'}`}>
+                  {panel}
+                  <hr className="mx-auto mb-6 mt-2 max-w-4xl border-selah-border" />
+                </div>
+              </div>
+              <Results
+                label={result.label}
+                matches={result.matches}
+                catalogue={catalogue}
+                detailsMissing={detailsMissing}
+                headingRef={headingRef}
+              />
+            </>
+          )}
+        </main>
+
+        <ErrorPopup error={error} onClose={() => setError(undefined)} />
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+        <footer className="flex items-center justify-between gap-4 px-4 py-4 text-xs text-selah-muted sm:px-6">
+          <ApiStatus
+            onOffline={(message, retry) =>
+              setError({ title: "Can't connect to SelahSearch", message, retry })
+            }
+          />
+          <span className="font-mono">v{__APP_VERSION__}</span>
+        </footer>
+      </div>
+    </div>
+  );
+}

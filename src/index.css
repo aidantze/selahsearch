@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-selah-bgEnd font-sans text-selah-primary antialiased;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-selah-link;
+  }
+
+  input[type='radio'] {
+    @apply h-4 w-4 shrink-0 accent-selah-secondary;
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-selah-control bg-selah-surface px-3 py-2.5 text-base text-selah-primary placeholder:text-selah-muted sm:text-sm;
+  }
+
+  .field[aria-invalid='true'] {
+    @apply border-selah-danger ring-1 ring-selah-danger;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-sm text-selah-danger;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold transition-colors;
+  }
+
+  .btn-primary {
+    @apply bg-selah-primary text-white hover:bg-selah-secondary;
+  }
+
+  .btn-quiet {
+    @apply text-selah-primary hover:bg-selah-stone;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
