@@ -1,8 +1,10 @@
-import type { Passage } from './passages';
+import { verseCount, type Passage } from './passages';
+import { openingWords } from './songs';
 
-const BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'https://selahsearch.onrender.com'
-).replace(/\/+$/, '');
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://selahsearch.onrender.com').replace(
+  /\/+$/,
+  '',
+);
 
 const MINUTE = 60_000;
 /** Waking the backend and its model can take 5 minutes, so allow a little more. */
@@ -22,8 +24,7 @@ export interface CatalogueSong {
 }
 
 export type SearchRequest =
-  | { kind: 'passage'; passages: Passage[] }
-  | { kind: 'text'; text: string };
+  { kind: 'passage'; passages: Passage[] } | { kind: 'text'; text: string };
 
 /** An error whose message is safe to show to users. */
 export class SearchError extends Error {}
@@ -61,11 +62,7 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
  * Some browsers drop a request that has had no answer for 1 to 5 minutes. The backend finishes
  * and caches the search anyway, so asking again picks the answer up.
  */
-async function request(
-  path: string,
-  init: RequestInit,
-  cancel: AbortSignal,
-): Promise<Response> {
+async function request(path: string, init: RequestInit, cancel: AbortSignal): Promise<Response> {
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(DEADLINE)]);
   let quickFailures = 0;
   let upstreamFailures = 0;
@@ -91,8 +88,7 @@ async function request(
       }
 
       const body: unknown = await response.json().catch(() => null);
-      const detail =
-        body && typeof body === 'object' && 'error' in body ? String(body.error) : '';
+      const detail = body && typeof body === 'object' && 'error' in body ? String(body.error) : '';
       if (/in the bible|must be greater|is required/i.test(detail)) {
         throw new SearchError(`The search service didn't accept that search: ${detail}.`);
       }
@@ -128,6 +124,49 @@ export async function fetchCatalogue(
   return body.songs;
 }
 
+function post(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
+  return request(
+    path,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    signal,
+  );
+}
+
+/** Always sends exact verses. The backend misreads some overlaps when they are missing. */
+function toApiPassage(p: Passage) {
+  return {
+    book: p.book,
+    startChapter: String(p.startChapter),
+    startVerse: String(p.startVerse),
+    endChapter: String(p.endChapter),
+    endVerse: String(p.endVerse),
+  };
+}
+
+/** The opening words of a passage. Only asks for its first few verses, as books can be long. */
+export async function fetchPassagePreview(passage: Passage, signal: AbortSignal): Promise<string> {
+  const chapterEnd =
+    passage.startChapter === passage.endChapter
+      ? passage.endVerse
+      : verseCount(passage.book, passage.startChapter);
+  const opening = {
+    ...passage,
+    endChapter: passage.startChapter,
+    endVerse: Math.min(passage.startVerse + 4, chapterEnd),
+  };
+  const response = await post(
+    '/passages/contents/v1',
+    { passages: [toApiPassage(opening)] },
+    signal,
+  );
+  const body = (await response.json()) as { passages: { contents: string }[] };
+  return openingWords(body.passages[0].contents);
+}
+
 export async function searchSongs(
   collection: string,
   search: SearchRequest,
@@ -139,27 +178,12 @@ export async function searchSongs(
           '/songs/matches/v1',
           {
             collection,
-            // Always send exact verses. The backend misreads some overlaps when they are missing.
-            passages: search.passages.map((p) => ({
-              book: p.book,
-              startChapter: String(p.startChapter),
-              startVerse: String(p.startVerse),
-              endChapter: String(p.endChapter),
-              endVerse: String(p.endVerse),
-            })),
+            passages: search.passages.map(toApiPassage),
           },
         ]
       : ['/text/matches/v1', { collection, text: search.text }];
 
-  const response = await request(
-    path,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-    signal,
-  );
+  const response = await post(path, body, signal);
   const result = (await response.json().catch(() => null)) as { matches?: SongMatch[] } | null;
   if (!Array.isArray(result?.matches)) throw new SearchError(UPSTREAM);
   return result.matches

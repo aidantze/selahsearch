@@ -15,6 +15,13 @@ export function lyricPreview(lyrics: string): string {
   return line ? `${line.trim().replace(/[\s,.;:]+$/, '')}…` : '';
 }
 
+/** The first 100 or so characters of a passage or text, ending on a whole word. */
+export function openingWords(text: string, min = 100): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const end = clean.indexOf(' ', min);
+  return `${(end === -1 ? clean : clean.slice(0, end)).replace(/[\s,.;:–—-]+$/, '')}…`;
+}
+
 /** Shortens long search terms at a whole word, so "Hebrews 10" never becomes "Hebrews 1…". */
 export function truncate(text: string, max = 20): string {
   const clean = text.replace(/\s+/g, ' ').trim();

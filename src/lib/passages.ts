@@ -35,13 +35,9 @@ export interface DraftErrors {
   verses?: SelectionErrors;
 }
 
-export type DraftResult =
-  | { ok: true; passages: Passage[] }
-  | { ok: false; errors: DraftErrors };
+export type DraftResult = { ok: true; passages: Passage[] } | { ok: false; errors: DraftErrors };
 
-export type ReferenceResult =
-  | { ok: true; passages: Passage[] }
-  | { ok: false; error: string };
+export type ReferenceResult = { ok: true; passages: Passage[] } | { ok: false; error: string };
 
 type Range = [start: number, end: number];
 
@@ -299,7 +295,8 @@ export function parseReferences(text: string): ReferenceResult {
 
   for (const part of parts) {
     const match = part.match(/^((?:[1-3] ?)?[a-z][a-z. ]*?)? ?(\d.*)?$/i);
-    if (!match) return fail(`“${part}” isn't a passage we recognise. Try a format like John 15:1-17.`);
+    if (!match)
+      return fail(`“${part}” isn't a passage we recognise. Try a format like John 15:1-17.`);
     const [, bookText, numbers] = match;
 
     if (bookText) {
@@ -321,8 +318,11 @@ export function parseReferences(text: string): ReferenceResult {
       continue;
     }
 
-    const ref = numbers.match(/^(\d{1,3})(?: ?: ?(\d{1,3}))?(?: ?- ?(\d{1,3})(?: ?: ?(\d{1,3}))?)?$/);
-    if (!ref) return fail(`“${part}” isn't a passage we recognise. Try a format like John 15:1-17.`);
+    const ref = numbers.match(
+      /^(\d{1,3})(?: ?: ?(\d{1,3}))?(?: ?- ?(\d{1,3})(?: ?: ?(\d{1,3}))?)?$/,
+    );
+    if (!ref)
+      return fail(`“${part}” isn't a passage we recognise. Try a format like John 15:1-17.`);
     const [a, b, c, d] = ref.slice(1).map((n) => (n === undefined ? undefined : Number(n)));
 
     let startChapter = a!;

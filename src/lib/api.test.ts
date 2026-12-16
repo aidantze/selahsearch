@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { searchSongs, SearchError } from './api';
+import { fetchPassagePreview, searchSongs, SearchError } from './api';
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -81,4 +81,15 @@ it('stops when cancelled', async () => {
   const error = await search;
   expect(error).not.toBeInstanceOf(SearchError);
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('previews a long passage from its first verses only', async () => {
+  fetchMock.mockResolvedValue(json({ passages: [{ contents: 'In the beginning God created' }] }));
+  const genesis = { book: 'Genesis', startChapter: 1, startVerse: 1, endChapter: 50, endVerse: 26 };
+  await expect(fetchPassagePreview(genesis, signal())).resolves.toBe(
+    'In the beginning God created…',
+  );
+  expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string).passages).toEqual([
+    { book: 'Genesis', startChapter: '1', startVerse: '1', endChapter: '1', endVerse: '5' },
+  ]);
 });

@@ -41,6 +41,7 @@ This value is built into the public site, so never put secrets in it.
 |---|---|
 | `GET /healthcheck` | Run when the page opens, which also wakes the backend |
 | `GET /songs/v1` | Artist, year and lyrics, which search results don't include |
+| `POST /passages/contents/v1` | The passage preview above the results |
 | `POST /songs/matches/v1` | Passage Matching |
 | `POST /text/matches/v1` | Text Matching |
 

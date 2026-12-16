@@ -9,17 +9,36 @@ const RELEVANCE_COLOUR = {
   'Less relevant': 'text-selah-muted',
 };
 
-export function ResultsHeading({ label, ref }: { label: string; ref?: Ref<HTMLHeadingElement> }) {
+/** What was searched. Shared by the loading and results screens so nothing moves between them. */
+export function SearchSummary({
+  label,
+  collection,
+  preview,
+  headingRef,
+}: {
+  label: string;
+  collection: string;
+  /** Opening words of the search. Undefined while loading, empty if there are none to show. */
+  preview?: string;
+  headingRef: Ref<HTMLHeadingElement>;
+}) {
   return (
-    <h2 ref={ref} tabIndex={-1} title={label} className="font-serif text-3xl outline-none">
-      Results for {truncate(label)}
-    </h2>
+    <>
+      <h2 ref={headingRef} tabIndex={-1} title={label} className="font-serif text-3xl outline-none">
+        Results for {truncate(label)}
+      </h2>
+      <p className="mt-1 text-sm text-selah-muted">Collection: {collection}</p>
+      {preview !== '' && (
+        <p className="mt-2 min-h-7 font-serif text-lg italic text-selah-muted">{preview}</p>
+      )}
+    </>
   );
 }
 
 export function Results({
   label,
   collection,
+  preview,
   matches,
   catalogue,
   detailsMissing,
@@ -27,6 +46,7 @@ export function Results({
 }: {
   label: string;
   collection: string;
+  preview?: string;
   matches: SongMatch[];
   /** Song details by lower-case title. */
   catalogue: ReadonlyMap<string, CatalogueSong>;
@@ -36,12 +56,17 @@ export function Results({
 }) {
   return (
     <section className="mx-auto w-full max-w-4xl px-4 pb-10 pt-4 sm:px-6">
-      <ResultsHeading label={label} ref={headingRef} />
-      <p className="mt-1 text-sm text-selah-muted">{collection}</p>
+      <SearchSummary
+        label={label}
+        collection={collection}
+        preview={preview}
+        headingRef={headingRef}
+      />
       {matches.length === 0 && <p className="mt-6">No songs matched. Try a different search.</p>}
       {detailsMissing && (
         <p className="mt-3 text-sm text-selah-muted">
-          Artists, years and lyrics couldn't be loaded. They'll be tried again with your next search.
+          Artists, years and lyrics couldn't be loaded. They'll be tried again with your next
+          search.
         </p>
       )}
       <ol className="mt-6 space-y-3">

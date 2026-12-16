@@ -1,19 +1,28 @@
 import type { Ref } from 'react';
-import { ResultsHeading } from './Results';
+import { SearchSummary } from './Results';
 
 export function Loading({
   label,
+  collection,
+  preview,
   onCancel,
   headingRef,
 }: {
   label: string;
+  collection: string;
+  preview?: string;
   onCancel: () => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
   const bar = 'rounded bg-selah-stone';
   return (
     <section className="mx-auto w-full max-w-4xl px-4 pb-10 pt-4 sm:px-6">
-      <ResultsHeading label={label} ref={headingRef} />
+      <SearchSummary
+        label={label}
+        collection={collection}
+        preview={preview}
+        headingRef={headingRef}
+      />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <p className="text-selah-muted">
           Searching can take up to 5 minutes. Please wait. Do not close the browser tab…

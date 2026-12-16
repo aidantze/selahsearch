@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar';
 import {
   errorMessage,
   fetchCatalogue,
+  fetchPassagePreview,
   searchSongs,
   type CatalogueSong,
   type SearchRequest,
@@ -17,7 +18,7 @@ import {
 } from './lib/api';
 import type { Collection } from './data/collections';
 import { newForm } from './lib/form';
-import { truncate } from './lib/songs';
+import { openingWords, truncate } from './lib/songs';
 
 interface PendingSearch {
   id: number;
@@ -49,7 +50,9 @@ export function App() {
   const [announcement, setAnnouncement] = useState('');
   /** Details for each collection searched so far, by collection key. */
   const [catalogues, setCatalogues] = useState<Record<string, Catalogue | 'failed'>>({});
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
+  /** Opening words of each search, by search id. Empty when there is nothing to show. */
+  const [previews, setPreviews] = useState<Record<number, string>>({});
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -104,6 +107,17 @@ export function App() {
     setCatalogues((all) => ({ ...all, [key]: loaded }));
   }
 
+  async function loadPreview(id: number, request: SearchRequest, signal: AbortSignal) {
+    let preview = '';
+    if (request.kind === 'passage') {
+      preview = await fetchPassagePreview(request.passages[0], signal).catch(() => '');
+    } else if (truncate(request.text) !== request.text) {
+      // Short text is already shown in full in the heading.
+      preview = openingWords(request.text);
+    }
+    setPreviews((all) => ({ ...all, [id]: preview }));
+  }
+
   async function search(label: string, collection: Collection, request: SearchRequest) {
     const id = nextId.current++;
     const controller = new AbortController();
@@ -113,6 +127,7 @@ export function App() {
     setError(undefined);
     setAnnouncement(`Searching for ${truncate(label)}. This can take up to 5 minutes.`);
     void loadCatalogue(collection.key);
+    void loadPreview(id, request, controller.signal);
 
     try {
       const matches = await searchSongs(collection.key, request, controller.signal);
@@ -201,6 +216,8 @@ export function App() {
           {loading && (
             <Loading
               label={loading.label}
+              collection={loading.collection.name}
+              preview={previews[loading.id]}
               onCancel={() => loading.controller.abort(new DOMException('Cancelled', 'AbortError'))}
               headingRef={headingRef}
             />
@@ -222,6 +239,7 @@ export function App() {
               <Results
                 label={result.label}
                 collection={result.collection.name}
+                preview={previews[result.id]}
                 matches={result.matches}
                 catalogue={catalogue === 'failed' || !catalogue ? NO_DETAILS : catalogue}
                 detailsMissing={catalogue === 'failed'}

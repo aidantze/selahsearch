@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { lyricPreview, relevance, songSelectUrl, truncate } from './songs';
+import { lyricPreview, openingWords, relevance, songSelectUrl, truncate } from './songs';
 
 it.each([
   [0.51, ['Love'], 'Strong Relevance'],
@@ -8,7 +8,9 @@ it.each([
   [0.15, ['Love'], 'Less relevant'],
   [0.9, [], 'Less relevant'],
   [-0.05, ['Love'], 'Less relevant'],
-])('%s with %j is %s', (score, themes, expected) => expect(relevance(score, themes)).toBe(expected));
+])('%s with %j is %s', (score, themes, expected) =>
+  expect(relevance(score, themes)).toBe(expected),
+);
 
 it('links to a SongSelect search', () => {
   expect(songSelectUrl('O Holy Night')).toBe(
@@ -18,8 +20,17 @@ it('links to a SongSelect search', () => {
 });
 
 it('previews the first line of lyrics', () => {
-  expect(lyricPreview('\nCrown him with many crowns,\nThe Lamb')).toBe('Crown him with many crowns…');
+  expect(lyricPreview('\nCrown him with many crowns,\nThe Lamb')).toBe(
+    'Crown him with many crowns…',
+  );
   expect(lyricPreview('')).toBe('');
+});
+
+it('shows the opening words of a passage', () => {
+  expect(
+    openingWords('Shall we continue in sin, so that grace may increase? Certainly not!', 45),
+  ).toBe('Shall we continue in sin, so that grace may increase?…');
+  expect(openingWords('Jesus wept.')).toBe('Jesus wept…');
 });
 
 it('shortens long search terms', () => {
