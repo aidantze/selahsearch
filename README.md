@@ -76,7 +76,8 @@ to static files are free and unlimited, and the site never sleeps.
 1. In the Cloudflare dashboard, go to **Workers & Pages**, create an application and import this
    repository.
 2. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
-3. Deploy. Every push to `main` then deploys again.
+3. Deploy. Every push to `main` then deploys again. Pull requests get their own preview build, which
+   needs the `previews` block in `wrangler.jsonc`.
 
 The backend stays on Render. Hosting this site there too would share its small monthly bandwidth
 allowance with the API.
