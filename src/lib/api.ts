@@ -1,9 +1,10 @@
-import { verseCount, type Passage } from "./passages";
-import { openingWords } from "./songs";
+import { verseCount, type Passage } from './passages';
+import { openingWords } from './songs';
 
-const BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "https://selahsearch.onrender.com"
-).replace(/\/+$/, "");
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://selahsearch.onrender.com').replace(
+  /\/+$/,
+  '',
+);
 
 const MINUTE = 60_000;
 /** Waking the backend and its model can take 5 minutes, so allow a little more. */
@@ -29,7 +30,7 @@ export interface CatalogueSong {
 }
 
 export type SearchRequest =
-  { kind: "passage"; passages: Passage[] } | { kind: "text"; text: string };
+  { kind: 'passage'; passages: Passage[] } | { kind: 'text'; text: string };
 
 export interface Explanation {
   summary: string;
@@ -47,19 +48,16 @@ export class RefusedError extends SearchError {}
 export function errorMessage(error: unknown): string {
   return error instanceof SearchError
     ? error.message
-    : "Something went wrong on this page. Please try again.";
+    : 'Something went wrong on this page. Please try again.';
 }
 
 const UNREACHABLE =
   "We couldn't reach the search service. Check your internet connection and try again.";
-const TIMED_OUT =
-  "The search took too long to respond. Please try again in a minute.";
+const TIMED_OUT = 'The search took too long to respond. Please try again in a minute.';
 const NO_COLLECTIONS =
   "The search service didn't return any song collections. Please try again in a minute.";
-const UPSTREAM =
-  "The search service couldn't finish this search. Please try again in a minute.";
-const NO_EXPLANATION =
-  "We couldn't get an explanation. Please try again in a minute.";
+const UPSTREAM = "The search service couldn't finish this search. Please try again in a minute.";
+const NO_EXPLANATION = "We couldn't get an explanation. Please try again in a minute.";
 
 export function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -69,10 +67,10 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
       reject(signal.reason);
     };
     const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
+      signal.removeEventListener('abort', onAbort);
       resolve();
     }, ms);
-    signal.addEventListener("abort", onAbort, { once: true });
+    signal.addEventListener('abort', onAbort, { once: true });
   });
 }
 
@@ -82,11 +80,7 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
  * Some browsers drop a request that has had no answer for 1 to 5 minutes. The backend finishes
  * and caches the search anyway, so asking again picks the answer up.
  */
-async function request(
-  path: string,
-  init: RequestInit,
-  cancel: AbortSignal,
-): Promise<Response> {
+async function request(path: string, init: RequestInit, cancel: AbortSignal): Promise<Response> {
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(DEADLINE)]);
   let quickFailures = 0;
   let upstreamFailures = 0;
@@ -108,26 +102,17 @@ async function request(
       }
       if (response.ok) return response;
       if (response.status === 413) {
-        throw new SearchError(
-          "That text is too long to search. Try a shorter section.",
-        );
+        throw new SearchError('That text is too long to search. Try a shorter section.');
       }
 
       const body: unknown = await response.json().catch(() => null);
-      const detail =
-        body && typeof body === "object" && "error" in body
-          ? String(body.error)
-          : "";
+      const detail = body && typeof body === 'object' && 'error' in body ? String(body.error) : '';
       // Only explanations have a code. Each try uses up the AI's quota, so leave it to the user.
-      if (body && typeof body === "object" && "code" in body) {
-        throw body.code === "refused"
-          ? new RefusedError(detail)
-          : new SearchError(detail);
+      if (body && typeof body === 'object' && 'code' in body) {
+        throw body.code === 'refused' ? new RefusedError(detail) : new SearchError(detail);
       }
       if (/in the bible|must be greater|is required/i.test(detail)) {
-        throw new SearchError(
-          `The search service didn't accept that search: ${detail}.`,
-        );
+        throw new SearchError(`The search service didn't accept that search: ${detail}.`);
       }
 
       // Anything else means the model behind the API failed or is still starting. Each request
@@ -144,10 +129,8 @@ async function request(
 }
 
 /** The song collections people can search. The first is the default. */
-export async function fetchCollections(
-  signal: AbortSignal,
-): Promise<Collection[]> {
-  const response = await request("/collections/v1", {}, signal);
+export async function fetchCollections(signal: AbortSignal): Promise<Collection[]> {
+  const response = await request('/collections/v1', {}, signal);
   const body = (await response.json().catch(() => null)) as {
     collections?: (Collection & { isActive: boolean })[];
   } | null;
@@ -170,16 +153,12 @@ export async function fetchCatalogue(
   return body.songs;
 }
 
-function post(
-  path: string,
-  body: unknown,
-  signal: AbortSignal,
-): Promise<Response> {
+function post(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
   return request(
     path,
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     },
     signal,
@@ -198,10 +177,7 @@ function toApiPassage(p: Passage) {
 }
 
 /** The opening words of a passage. Only asks for its first few verses, as books can be long. */
-export async function fetchPassagePreview(
-  passage: Passage,
-  signal: AbortSignal,
-): Promise<string> {
+export async function fetchPassagePreview(passage: Passage, signal: AbortSignal): Promise<string> {
   const chapterEnd =
     passage.startChapter === passage.endChapter
       ? passage.endVerse
@@ -212,7 +188,7 @@ export async function fetchPassagePreview(
     endVerse: Math.min(passage.startVerse + 4, chapterEnd),
   };
   const response = await post(
-    "/passages/contents/v1",
+    '/passages/contents/v1',
     { passages: [toApiPassage(opening)] },
     signal,
   );
@@ -221,12 +197,12 @@ export async function fetchPassagePreview(
 }
 
 function toApiSearch(collection: string, search: SearchRequest) {
-  return search.kind === "passage"
+  return search.kind === 'passage'
     ? {
-        path: "/songs/matches",
+        path: '/songs/matches',
         body: { collection, passages: search.passages.map(toApiPassage) },
       }
-    : { path: "/text/matches", body: { collection, text: search.text } };
+    : { path: '/text/matches', body: { collection, text: search.text } };
 }
 
 export async function searchSongs(
@@ -253,10 +229,7 @@ export async function explainResults(
 ): Promise<Explanation> {
   const { path, body } = toApiSearch(collection, search);
   const response = await post(`${path}/explanation/v1`, body, signal);
-  const result = (await response
-    .json()
-    .catch(() => null)) as Partial<Explanation> | null;
-  if (!result?.summary || !Array.isArray(result.songs))
-    throw new SearchError(NO_EXPLANATION);
+  const result = (await response.json().catch(() => null)) as Partial<Explanation> | null;
+  if (!result?.summary || !Array.isArray(result.songs)) throw new SearchError(NO_EXPLANATION);
   return { summary: result.summary, songs: result.songs };
 }
