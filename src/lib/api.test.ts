@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fetchPassagePreview, searchSongs, SearchError } from './api';
+
+const fetchMock = vi.fn<typeof fetch>();
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const text = { kind: 'text', text: 'Suffering' } as const;
+const signal = () => new AbortController().signal;
+const john = { book: 'John', startChapter: 15, startVerse: 1, endChapter: 15, endVerse: 17 };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  fetchMock.mockReset();
+});
+
+it('sends passages in the format the API expects and sorts the results', async () => {
+  fetchMock.mockResolvedValue(
+    json({
+      matches: [
+        { name: 'B', score: 0.1, themes: [] },
+        { name: 'A', score: 0.6, themes: [] },
+      ],
+    }),
+  );
+  const matches = await searchSongs(
+    'marsfield_cc',
+    { kind: 'passage', passages: [john] },
+    signal(),
+  );
+  expect(matches.map((m) => m.name)).toEqual(['A', 'B']);
+  const [url, init] = fetchMock.mock.calls[0];
+  expect(url).toBe('https://selahsearch.onrender.com/songs/matches/v1');
+  expect(JSON.parse(init!.body as string)).toEqual({
+    collection: 'marsfield_cc',
+    passages: [
+      { book: 'John', startChapter: '15', startVerse: '1', endChapter: '15', endVerse: '17' },
+    ],
+  });
+});
+
+it('tries again while the model wakes up', async () => {
+  fetchMock
+    .mockResolvedValueOnce(json({ error: 'Could not resolve app config' }, 400))
+    .mockResolvedValueOnce(json({ matches: [] }));
+  const search = searchSongs('marsfield_cc', text, signal());
+  await vi.advanceTimersByTimeAsync(61_000);
+  await expect(search).resolves.toEqual([]);
+});
+
+it('gives up quickly when offline', async () => {
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+  const search = expect(searchSongs('marsfield_cc', text, signal())).rejects.toThrow(
+    "couldn't reach",
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+  await search;
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it('does not retry a rejected passage, and passes on the reason', async () => {
+  fetchMock.mockImplementation(async () =>
+    json({ error: 'book does not exist in the bible' }, 404),
+  );
+  await expect(
+    searchSongs('marsfield_cc', { kind: 'passage', passages: [john] }, signal()),
+  ).rejects.toThrow('book does not exist in the bible');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('stops when cancelled', async () => {
+  fetchMock.mockResolvedValue(json({}, 503));
+  const controller = new AbortController();
+  const search = searchSongs('marsfield_cc', text, controller.signal).catch(
+    (error: unknown) => error,
+  );
+  await vi.advanceTimersByTimeAsync(1_000);
+  controller.abort();
+  const error = await search;
+  expect(error).not.toBeInstanceOf(SearchError);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('previews a long passage from its first verses only', async () => {
+  fetchMock.mockResolvedValue(json({ passages: [{ contents: 'In the beginning God created' }] }));
+  const genesis = { book: 'Genesis', startChapter: 1, startVerse: 1, endChapter: 50, endVerse: 26 };
+  await expect(fetchPassagePreview(genesis, signal())).resolves.toBe(
+    'In the beginning God created…',
+  );
+  expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string).passages).toEqual([
+    { book: 'Genesis', startChapter: '1', startVerse: '1', endChapter: '1', endVerse: '5' },
+  ]);
+});
