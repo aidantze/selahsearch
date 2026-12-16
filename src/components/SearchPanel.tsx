@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import type { SearchRequest } from '../lib/api';
-import type { Collection } from '../data/collections';
+import type { Collection, SearchRequest } from '../lib/api';
 import { findCollection, suggestCollections } from '../lib/collections';
 import { buildSearch, newDraft, type SearchForm } from '../lib/form';
 import { formatPassages, parseReferences, resolveDraft } from '../lib/passages';
@@ -13,11 +12,14 @@ import { Tabs } from './Tabs';
 /** The home page contents: title, description and the search form. */
 export function SearchPanel({
   form,
+  collections,
   onChange,
   onSearch,
   busy,
 }: {
   form: SearchForm;
+  /** Undefined until they load. */
+  collections?: readonly Collection[];
   onChange: (form: SearchForm) => void;
   onSearch: (label: string, collection: Collection, request: SearchRequest) => void;
   busy: boolean;
@@ -29,7 +31,7 @@ export function SearchPanel({
   const [tried, setTried] = useState<ReadonlySet<string | number>>(new Set());
   const [failures, setFailures] = useState(0);
 
-  const search = buildSearch(form);
+  const search = buildSearch(form, collections ?? []);
   const current =
     form.kind === 'text'
       ? ['text']
@@ -39,10 +41,12 @@ export function SearchPanel({
   const references = parseReferences(form.references);
   const referencesError = tried.has('typed') && !references.ok ? references.error : '';
   const textError = tried.has('text') && !form.text.trim() ? 'Enter some text to match.' : '';
-  const collection = findCollection(form.collection);
+  const collection = findCollection(collections ?? [], form.collection);
   const collectionError =
     !collection && current.some((key) => tried.has(key))
-      ? 'Choose a collection from the list.'
+      ? collections
+        ? 'Choose a collection from the list.'
+        : "The collections haven't loaded yet. Please try again in a moment."
       : '';
   const needsFixing =
     collectionError ||
@@ -89,16 +93,16 @@ export function SearchPanel({
     <div className="mb-5 text-left">
       <Combobox
         label="Song collection"
-        placeholder="Select a collection"
+        placeholder={collections ? 'Select a collection' : 'Waiting for the search service…'}
         required
         value={form.collection}
         onChange={(text) => onChange({ ...form, collection: text })}
         onCommit={(text) => {
-          const name = findCollection(text)?.name;
+          const name = findCollection(collections ?? [], text)?.name;
           if (name && name !== text) onChange({ ...form, collection: name });
         }}
-        options={suggestCollections(form.collection)}
-        emptyText="No matching collection"
+        options={suggestCollections(collections ?? [], form.collection)}
+        emptyText={collections ? 'No matching collection' : 'Waiting for the search service…'}
         error={collectionError}
       />
     </div>

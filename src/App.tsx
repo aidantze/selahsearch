@@ -13,10 +13,10 @@ import {
   fetchPassagePreview,
   searchSongs,
   type CatalogueSong,
+  type Collection,
   type SearchRequest,
   type SongMatch,
 } from './lib/api';
-import type { Collection } from './data/collections';
 import { newForm } from './lib/form';
 import { truncate } from './lib/songs';
 
@@ -41,6 +41,7 @@ interface FinishedSearch {
 
 export function App() {
   const [form, setForm] = useState(newForm);
+  const [collections, setCollections] = useState<Collection[]>();
   const [finished, setFinished] = useState<FinishedSearch[]>([]);
   const [pending, setPending] = useState<PendingSearch>();
   /** The search on screen. Undefined shows the home page. */
@@ -164,7 +165,13 @@ export function App() {
   }
 
   const panel = (
-    <SearchPanel form={form} onChange={setForm} onSearch={search} busy={pending !== undefined} />
+    <SearchPanel
+      form={form}
+      collections={collections}
+      onChange={setForm}
+      onSearch={search}
+      busy={pending !== undefined}
+    />
   );
 
   return (
@@ -251,6 +258,13 @@ export function App() {
         </p>
         <footer className="flex items-center justify-between gap-4 px-4 py-4 text-xs text-selah-muted sm:px-6">
           <ApiStatus
+            onReady={(loaded) => {
+              setCollections(loaded);
+              setForm((current) => ({
+                ...current,
+                collection: current.collection || loaded[0].name,
+              }));
+            }}
             onOffline={(message, retry) =>
               setError({ title: "Can't connect to SelahSearch", message, retry })
             }

@@ -1,4 +1,4 @@
-import type { Collection } from '../data/collections';
+import type { Collection } from '../lib/api';
 import { truncate } from '../lib/songs';
 import { Icon } from './icons';
 

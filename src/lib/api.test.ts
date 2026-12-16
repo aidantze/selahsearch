@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { fetchPassagePreview, searchSongs, SearchError } from './api';
+import { fetchCollections, fetchPassagePreview, searchSongs, SearchError } from './api';
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -92,4 +92,23 @@ it('previews a long passage from its first verses only', async () => {
   expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string).passages).toEqual([
     { book: 'Genesis', startChapter: '1', startVerse: '1', endChapter: '1', endVerse: '5' },
   ]);
+});
+
+it('lists the active collections', async () => {
+  fetchMock.mockResolvedValue(
+    json({
+      total_collections: 2,
+      collections: [
+        { id: 1, key: 'a', name: 'A', description: '', isActive: true, createdAt: '' },
+        { id: 2, key: 'b', name: 'B', description: '', isActive: false, createdAt: '' },
+      ],
+    }),
+  );
+  await expect(fetchCollections(signal())).resolves.toEqual([{ key: 'a', name: 'A' }]);
+  expect(fetchMock.mock.calls[0][0]).toBe('https://selahsearch.onrender.com/collections/v1');
+});
+
+it('reports an empty list of collections as an error', async () => {
+  fetchMock.mockResolvedValue(json({ total_collections: 0, collections: [] }));
+  await expect(fetchCollections(signal())).rejects.toThrow("didn't return any song collections");
 });
