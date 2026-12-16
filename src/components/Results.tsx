@@ -18,7 +18,7 @@ export function SearchSummary({
 }: {
   label: string;
   collection: string;
-  /** Opening words of the search. Undefined while loading, empty if there are none to show. */
+  /** Opening words of the search. Undefined while loading, empty if they couldn't be loaded. */
   preview?: string;
   headingRef: Ref<HTMLHeadingElement>;
 }) {

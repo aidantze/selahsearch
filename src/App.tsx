@@ -18,7 +18,7 @@ import {
 } from './lib/api';
 import type { Collection } from './data/collections';
 import { newForm } from './lib/form';
-import { openingWords, truncate } from './lib/songs';
+import { truncate } from './lib/songs';
 
 interface PendingSearch {
   id: number;
@@ -50,7 +50,7 @@ export function App() {
   const [announcement, setAnnouncement] = useState('');
   /** Details for each collection searched so far, by collection key. */
   const [catalogues, setCatalogues] = useState<Record<string, Catalogue | 'failed'>>({});
-  /** Opening words of each search, by search id. Empty when there is nothing to show. */
+  /** Opening words of each search, by search id. Empty if a passage couldn't be loaded. */
   const [previews, setPreviews] = useState<Record<number, string>>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -108,13 +108,10 @@ export function App() {
   }
 
   async function loadPreview(id: number, request: SearchRequest, signal: AbortSignal) {
-    let preview = '';
-    if (request.kind === 'passage') {
-      preview = await fetchPassagePreview(request.passages[0], signal).catch(() => '');
-    } else if (truncate(request.text) !== request.text) {
-      // Short text is already shown in full in the heading.
-      preview = openingWords(request.text);
-    }
+    const preview =
+      request.kind === 'text'
+        ? truncate(request.text, 100)
+        : await fetchPassagePreview(request.passages[0], signal).catch(() => '');
     setPreviews((all) => ({ ...all, [id]: preview }));
   }
 

@@ -15,7 +15,7 @@ export function lyricPreview(lyrics: string): string {
   return line ? `${line.trim().replace(/[\s,.;:]+$/, '')}…` : '';
 }
 
-/** The first 100 or so characters of a passage or text, ending on a whole word. */
+/** The first 100 or so characters of a passage, ending on a whole word. */
 export function openingWords(text: string, min = 100): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   const end = clean.indexOf(' ', min);
