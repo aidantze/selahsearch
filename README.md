@@ -44,6 +44,7 @@ This value is built into the public site, so never put secrets in it.
 | `POST /passages/contents/v1` | The passage preview above the results |
 | `POST /songs/matches/v1` | Passage Matching |
 | `POST /text/matches/v1` | Text Matching |
+| `POST /songs/matches/explanation/v1`, `POST /text/matches/explanation/v1` | The Explain results button, which asks Google Gemini why the best five songs matched |
 
 - **Song collections** come from the API. Add new ones in
   the API's `src/store/collections.json`. The first active one is the default.

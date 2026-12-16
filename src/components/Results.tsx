@@ -1,5 +1,5 @@
-import type { Ref } from 'react';
-import type { CatalogueSong, SongMatch } from '../lib/api';
+import { useEffect, useRef, type Ref } from 'react';
+import type { CatalogueSong, Explanation, SongMatch } from '../lib/api';
 import { lyricPreview, relevance, songSelectUrl, truncate } from '../lib/songs';
 import { Icon } from './icons';
 
@@ -8,6 +8,62 @@ const RELEVANCE_COLOUR = {
   Relevant: 'text-selah-link',
   'Less relevant': 'text-selah-muted',
 };
+
+export type ExplanationState =
+  | { status: 'loading' }
+  | { status: 'refused'; message: string }
+  | ({ status: 'done' } & Explanation);
+
+/** The button that asks the AI to explain the results, then what it said about them overall. */
+function ExplainResults({ state, onExplain }: { state?: ExplanationState; onExplain: () => void }) {
+  const answerRef = useRef<HTMLDivElement>(null);
+  // The answer replaces the button. Pick up the focus it held.
+  useEffect(() => {
+    if (document.activeElement === document.body) answerRef.current?.focus({ preventScroll: true });
+  }, [state]);
+
+  if (state?.status === 'done' || state?.status === 'refused') {
+    return (
+      <div
+        ref={answerRef}
+        tabIndex={-1}
+        className="mt-5 rounded-xl border border-selah-border bg-selah-stone/40 p-5 outline-none"
+      >
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-selah-secondary">
+          <Icon name="sparkles" />
+          {state.status === 'done' ? 'Why these songs' : 'No explanation for this search'}
+        </h3>
+        <p className="mt-2 leading-relaxed">
+          {state.status === 'done' ? state.summary : state.message}
+        </p>
+        {state.status === 'done' && (
+          <p className="mt-2 text-xs text-selah-muted">
+            Written by AI, which can make mistakes. Check the lyrics before you choose a song.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const loading = state?.status === 'loading';
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      {/* Stays focusable while loading, so keyboard users don't lose their place. */}
+      <button
+        type="button"
+        onClick={loading ? undefined : onExplain}
+        aria-disabled={loading}
+        className="btn btn-primary gap-2 px-4 aria-disabled:cursor-wait aria-disabled:opacity-70"
+      >
+        <Icon name="sparkles" className={`h-5 w-5 ${loading ? 'animate-pulse' : ''}`} />
+        {loading ? 'Explaining…' : 'Explain results'}
+      </button>
+      <p className="text-xs text-selah-muted">
+        {loading ? 'This can take up to a minute.' : 'Sends your search to Google Gemini.'}
+      </p>
+    </div>
+  );
+}
 
 /** What was searched. Shared by the loading and results screens so nothing moves between them. */
 export function SearchSummary({
@@ -42,6 +98,8 @@ export function Results({
   matches,
   catalogue,
   detailsMissing,
+  explanation,
+  onExplain,
   headingRef,
 }: {
   label: string;
@@ -52,8 +110,13 @@ export function Results({
   catalogue: ReadonlyMap<string, CatalogueSong>;
   /** True when artists, years and lyrics couldn't be loaded. */
   detailsMissing: boolean;
+  explanation?: ExplanationState;
+  onExplain: () => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
+  const reasons = new Map(
+    explanation?.status === 'done' ? explanation.songs.map((s) => [s.name, s.reason]) : [],
+  );
   return (
     <section className="mx-auto w-full max-w-4xl px-4 pb-10 pt-4 sm:px-6">
       <SearchSummary
@@ -63,6 +126,7 @@ export function Results({
         headingRef={headingRef}
       />
       {matches.length === 0 && <p className="mt-6">No songs matched. Try a different search.</p>}
+      {matches.length > 0 && <ExplainResults state={explanation} onExplain={onExplain} />}
       {detailsMissing && (
         <p className="mt-3 text-sm text-selah-muted">
           Artists, years and lyrics couldn't be loaded. They'll be tried again with your next
@@ -73,6 +137,7 @@ export function Results({
         {matches.map((match) => {
           const song = catalogue.get(match.name.toLowerCase());
           const preview = lyricPreview(song?.lyrics ?? '');
+          const reason = reasons.get(match.name);
           const strength = relevance(match.score, match.themes);
           return (
             <li
@@ -96,6 +161,18 @@ export function Results({
                 {song?.year && <p className="mt-0.5 text-sm text-selah-muted">{song.year}</p>}
                 {preview && (
                   <p className="mt-2 font-serif text-base italic text-selah-muted">{preview}</p>
+                )}
+                {reason && (
+                  <p className="mt-3 flex gap-2 text-sm leading-relaxed">
+                    <Icon
+                      name="sparkles"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-selah-secondary"
+                    />
+                    <span>
+                      <span className="sr-only">Why it matched: </span>
+                      {reason}
+                    </span>
+                  </p>
                 )}
               </div>
               <div className="shrink-0 border-t border-selah-border pt-3 sm:w-48 sm:border-0 sm:pt-0 sm:text-right">

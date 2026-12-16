@@ -4,13 +4,15 @@ import { ErrorPopup, type ErrorNotice } from './components/ErrorPopup';
 import { Icon } from './components/icons';
 import { Loading } from './components/Loading';
 import { Logo } from './components/Logo';
-import { Results } from './components/Results';
+import { Results, type ExplanationState } from './components/Results';
 import { SearchPanel } from './components/SearchPanel';
 import { Sidebar } from './components/Sidebar';
 import {
   errorMessage,
+  explainResults,
   fetchCatalogue,
   fetchPassagePreview,
+  RefusedError,
   searchSongs,
   type CatalogueSong,
   type Collection,
@@ -36,6 +38,7 @@ interface FinishedSearch {
   id: number;
   label: string;
   collection: Collection;
+  request: SearchRequest;
   matches: SongMatch[];
 }
 
@@ -53,6 +56,10 @@ export function App() {
   const [catalogues, setCatalogues] = useState<Record<string, Catalogue | 'failed'>>({});
   /** Opening words of each search, by search id. Empty if a passage couldn't be loaded. */
   const [previews, setPreviews] = useState<Record<number, string>>({});
+  /** AI explanations, by search id. */
+  const [explanations, setExplanations] = useState<Record<number, ExplanationState | undefined>>(
+    {},
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -129,7 +136,7 @@ export function App() {
 
     try {
       const matches = await searchSongs(collection.key, request, controller.signal);
-      setFinished((searches) => [{ id, label, collection, matches }, ...searches]);
+      setFinished((searches) => [{ id, label, collection, request, matches }, ...searches]);
       setAnnouncement(`Results for ${truncate(label)} are ready: ${matches.length} songs.`);
     } catch (problem) {
       if (viewIdRef.current === id) setViewId(undefined);
@@ -144,6 +151,37 @@ export function App() {
       }
     } finally {
       setPending(undefined);
+    }
+  }
+
+  async function explain(search: FinishedSearch) {
+    const { id, label, collection, request } = search;
+    const update = (state?: ExplanationState) =>
+      setExplanations((all) => ({ ...all, [id]: state }));
+    update({ status: 'loading' });
+    setError(undefined);
+    setAnnouncement('Explaining the results. This can take up to a minute.');
+    try {
+      const explanation = await explainResults(
+        collection.key,
+        request,
+        new AbortController().signal,
+      );
+      update({ status: 'done', ...explanation });
+      setAnnouncement(`The explanation for ${truncate(label)} is ready. ${explanation.summary}`);
+    } catch (problem) {
+      if (problem instanceof RefusedError) {
+        update({ status: 'refused', message: problem.message });
+        setAnnouncement(problem.message);
+        return;
+      }
+      update(undefined);
+      setAnnouncement('');
+      setError({
+        title: "We couldn't explain these results",
+        message: errorMessage(problem),
+        retry: () => explain(search),
+      });
     }
   }
 
@@ -244,6 +282,8 @@ export function App() {
                 collection={result.collection.name}
                 preview={previews[result.id]}
                 matches={result.matches}
+                explanation={explanations[result.id]}
+                onExplain={() => explain(result)}
                 catalogue={catalogue === 'failed' || !catalogue ? NO_DETAILS : catalogue}
                 detailsMissing={catalogue === 'failed'}
                 headingRef={headingRef}
@@ -266,7 +306,11 @@ export function App() {
               }));
             }}
             onOffline={(message, retry) =>
-              setError({ title: "Can't connect to SelahSearch", message, retry })
+              setError({
+                title: "Can't connect to SelahSearch",
+                message,
+                retry,
+              })
             }
           />
           <span className="font-mono">v{__APP_VERSION__}</span>
