@@ -63,6 +63,11 @@ src/
   data/          Song collections, and Bible books with their verse counts
 ```
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs the tests, type check and build on every pull request and on every
+push to `main`. Its check is called `test`.
+
 ## Deploying to Cloudflare
 
 The site is static files, set up for Cloudflare Workers static assets in `wrangler.jsonc`. Requests
