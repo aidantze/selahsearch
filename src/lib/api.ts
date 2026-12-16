@@ -10,6 +10,12 @@ const MINUTE = 60_000;
 /** Waking the backend and its model can take 5 minutes, so allow a little more. */
 const DEADLINE = 6 * MINUTE;
 
+export interface Collection {
+  /** The key the API expects. */
+  key: string;
+  name: string;
+}
+
 export interface SongMatch {
   name: string;
   score: number;
@@ -39,6 +45,8 @@ export function errorMessage(error: unknown): string {
 const UNREACHABLE =
   "We couldn't reach the search service. Check your internet connection and try again.";
 const TIMED_OUT = 'The search took too long to respond. Please try again in a minute.';
+const NO_COLLECTIONS =
+  "The search service didn't return any song collections. Please try again in a minute.";
 const UPSTREAM = "The search service couldn't finish this search. Please try again in a minute.";
 
 export function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -106,8 +114,15 @@ async function request(path: string, init: RequestInit, cancel: AbortSignal): Pr
   }
 }
 
-export async function checkHealth(signal: AbortSignal): Promise<void> {
-  await request('/healthcheck', {}, signal);
+/** The song collections people can search. The first is the default. */
+export async function fetchCollections(signal: AbortSignal): Promise<Collection[]> {
+  const response = await request('/collections/v1', {}, signal);
+  const body = (await response.json().catch(() => null)) as {
+    collections?: (Collection & { isActive: boolean })[];
+  } | null;
+  const active = body?.collections?.filter((collection) => collection.isActive);
+  if (!active?.length) throw new SearchError(NO_COLLECTIONS);
+  return active.map(({ key, name }) => ({ key, name }));
 }
 
 /** Artist, year and lyrics for every song. Search results only carry names, scores and themes. */

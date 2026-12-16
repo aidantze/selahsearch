@@ -1,5 +1,4 @@
-import { COLLECTIONS, type Collection } from '../data/collections';
-import type { SearchRequest } from './api';
+import type { Collection, SearchRequest } from './api';
 import { findCollection } from './collections';
 import {
   emptySelection,
@@ -12,7 +11,7 @@ import {
 
 /** Everything typed into the search form. Kept by App so it survives the form being hidden. */
 export interface SearchForm {
-  /** The text in the collection field, which applies to every type of search. */
+  /** The text in the collection field, which applies to every type of search. Empty until they load. */
   collection: string;
   kind: 'passage' | 'text';
   entry: 'configure' | 'typed';
@@ -29,7 +28,7 @@ export function newDraft(): PassageDraft {
 
 export function newForm(): SearchForm {
   return {
-    collection: COLLECTIONS[0].name,
+    collection: '',
     kind: 'passage',
     entry: 'configure',
     drafts: [newDraft()],
@@ -41,8 +40,9 @@ export function newForm(): SearchForm {
 /** Builds the search from the form, or returns undefined if something still needs fixing. */
 export function buildSearch(
   form: SearchForm,
+  collections: readonly Collection[],
 ): { label: string; collection: Collection; request: SearchRequest } | undefined {
-  const collection = findCollection(form.collection);
+  const collection = findCollection(collections, form.collection);
   if (!collection) return undefined;
 
   if (form.kind === 'text') {

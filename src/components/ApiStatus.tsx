@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { checkHealth, errorMessage } from '../lib/api';
+import { errorMessage, fetchCollections, type Collection } from '../lib/api';
 
 type Status = 'connecting' | 'waking' | 'ready' | 'offline';
 
@@ -10,8 +10,14 @@ const TEXT: Record<Status, string> = {
   offline: "Can't reach the search service.",
 };
 
-/** Checks the API when the app opens. This also wakes it up before the first search. */
-export function ApiStatus({ onOffline }: { onOffline: (message: string, retry: () => void) => void }) {
+/** Loads the collections when the app opens. This also wakes the API before the first search. */
+export function ApiStatus({
+  onReady,
+  onOffline,
+}: {
+  onReady: (collections: Collection[]) => void;
+  onOffline: (message: string, retry: () => void) => void;
+}) {
   const [status, setStatus] = useState<Status>('connecting');
   const [attempt, setAttempt] = useState(0);
 
@@ -19,13 +25,17 @@ export function ApiStatus({ onOffline }: { onOffline: (message: string, retry: (
     setStatus('connecting');
     setAttempt((n) => n + 1);
   }
+  const reportReady = useEffectEvent(onReady);
   const reportOffline = useEffectEvent((error: unknown) => onOffline(errorMessage(error), retry));
 
   useEffect(() => {
     const controller = new AbortController();
     const slow = setTimeout(() => setStatus('waking'), 4_000);
-    checkHealth(controller.signal)
-      .then(() => setStatus('ready'))
+    fetchCollections(controller.signal)
+      .then((collections) => {
+        setStatus('ready');
+        reportReady(collections);
+      })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setStatus('offline');

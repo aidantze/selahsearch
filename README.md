@@ -39,14 +39,14 @@ This value is built into the public site, so never put secrets in it.
 
 | API route | Used for |
 |---|---|
-| `GET /healthcheck` | Run when the page opens, which also wakes the backend |
+| `GET /collections/v1` | The song collections to choose from. Runs when the page opens, which also wakes the backend |
 | `GET /songs/v1` | Artist, year and lyrics, which search results don't include |
 | `POST /passages/contents/v1` | The passage preview above the results |
 | `POST /songs/matches/v1` | Passage Matching |
 | `POST /text/matches/v1` | Text Matching |
 
-- **Song collections** are listed in `src/data/collections.ts`. The API has no route for them, so add
-  new ones there. The first is the default.
+- **Song collections** come from the API. Add new ones in
+  the API's `src/store/collections.json`. The first active one is the default.
 - **Passages** are checked in the browser against `src/data/bible.ts`, which holds the number of
   verses in every chapter, counted from the API's own Bible text.
 - **Waiting:** a search allows 6 minutes and asks again if the browser drops the connection or the
@@ -60,7 +60,7 @@ src/
   App.tsx        Which screen is showing, the search history and running searches
   components/    Interface pieces
   lib/           Passage parsing, API client, form and result logic, with tests
-  data/          Song collections, and Bible books with their verse counts
+  data/          Bible books with their verse counts
 ```
 
 ## Continuous integration
