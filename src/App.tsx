@@ -184,9 +184,9 @@ export function App() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-[4.5rem] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <header className="flex min-h-[4.5rem] items-center justify-between gap-4 px-4 py-3 sm:px-6 flex-wrap gap-y-2">
           <button type="button" onClick={() => select(undefined)} className="rounded-lg">
-            <Logo className="h-11 sm:h-12" />
+            <Logo className="h-8 sm:h-12" />
             <span className="sr-only">SelahSearch home</span>
           </button>
           {result && (
@@ -195,14 +195,13 @@ export function App() {
               onClick={toggleComposer}
               aria-expanded={composing}
               aria-controls="composer"
-              aria-label={composing ? 'Close new search' : 'New search'}
-              title={composing ? 'Close new search' : 'New search'}
-              className="icon-btn btn-primary"
+              className="btn btn-primary ml-auto shrink-0 gap-1.5 whitespace-nowrap px-3 sm:gap-2 sm:px-4"
             >
               <Icon
                 name="plus"
                 className={`h-5 w-5 transition-transform duration-200 ${composing ? 'rotate-45' : ''}`}
               />
+              {composing ? 'Close' : 'Search again'}
             </button>
           )}
         </header>
