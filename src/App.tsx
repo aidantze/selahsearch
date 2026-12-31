@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { ApiStatus } from './components/ApiStatus';
-import { ErrorPopup, type ErrorNotice } from './components/ErrorPopup';
-import { Icon } from './components/icons';
-import { Loading } from './components/Loading';
-import { Logo } from './components/Logo';
-import { Results, type ExplanationState } from './components/Results';
-import { SearchPanel } from './components/SearchPanel';
-import { Sidebar } from './components/Sidebar';
+import {useEffect, useRef, useState} from 'react';
+import {ApiStatus} from './components/ApiStatus';
+import {ErrorPopup, type ErrorNotice} from './components/ErrorPopup';
+import {Icon} from './components/icons';
+import {Loading} from './components/Loading';
+import {Logo} from './components/Logo';
+import {Results, type ExplanationState} from './components/Results';
+import {SearchPanel} from './components/SearchPanel';
+import {Sidebar} from './components/Sidebar';
 import {
   errorMessage,
   explainResults,
@@ -19,8 +19,8 @@ import {
   type SearchRequest,
   type SongMatch,
 } from './lib/api';
-import { newForm } from './lib/form';
-import { truncate } from './lib/songs';
+import {newForm} from './lib/form';
+import {truncate} from './lib/songs';
 
 interface PendingSearch {
   id: number;
@@ -88,10 +88,10 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
     if (viewId !== undefined) {
-      headingRef.current?.focus({ preventScroll: true });
+      headingRef.current?.focus({preventScroll: true});
     } else if (nextId.current > 1 && document.activeElement === document.body) {
       // The cancelled or failed search held the focus.
-      document.getElementById('main')?.focus({ preventScroll: true });
+      document.getElementById('main')?.focus({preventScroll: true});
     }
   }, [viewId, result !== undefined]);
 
@@ -112,7 +112,7 @@ export function App() {
     } catch {
       loaded = 'failed';
     }
-    setCatalogues((all) => ({ ...all, [key]: loaded }));
+    setCatalogues((all) => ({...all, [key]: loaded}));
   }
 
   async function loadPreview(id: number, request: SearchRequest, signal: AbortSignal) {
@@ -120,13 +120,13 @@ export function App() {
       request.kind === 'text'
         ? truncate(request.text, 100)
         : await fetchPassagePreview(request.passages[0], signal).catch(() => '');
-    setPreviews((all) => ({ ...all, [id]: preview }));
+    setPreviews((all) => ({...all, [id]: preview}));
   }
 
   async function search(label: string, collection: Collection, request: SearchRequest) {
     const id = nextId.current++;
     const controller = new AbortController();
-    setPending({ id, label, collection, controller });
+    setPending({id, label, collection, controller});
     setViewId(id);
     setComposing(false);
     setError(undefined);
@@ -136,7 +136,7 @@ export function App() {
 
     try {
       const matches = await searchSongs(collection.key, request, controller.signal);
-      setFinished((searches) => [{ id, label, collection, request, matches }, ...searches]);
+      setFinished((searches) => [{id, label, collection, request, matches}, ...searches]);
       setAnnouncement(`Results for ${truncate(label)} are ready: ${matches.length} songs.`);
     } catch (problem) {
       if (viewIdRef.current === id) setViewId(undefined);
@@ -155,10 +155,10 @@ export function App() {
   }
 
   async function explain(search: FinishedSearch) {
-    const { id, label, collection, request } = search;
+    const {id, label, collection, request} = search;
     const update = (state?: ExplanationState) =>
-      setExplanations((all) => ({ ...all, [id]: state }));
-    update({ status: 'loading' });
+      setExplanations((all) => ({...all, [id]: state}));
+    update({status: 'loading'});
     setError(undefined);
     setAnnouncement('Explaining the results. This can take up to a minute.');
     try {
@@ -167,11 +167,11 @@ export function App() {
         request,
         new AbortController().signal,
       );
-      update({ status: 'done', ...explanation });
+      update({status: 'done', ...explanation});
       setAnnouncement(`The explanation for ${truncate(label)} is ready. ${explanation.summary}`);
     } catch (problem) {
       if (problem instanceof RefusedError) {
-        update({ status: 'refused', message: problem.message });
+        update({status: 'refused', message: problem.message});
         setAnnouncement(problem.message);
         return;
       }
@@ -194,7 +194,7 @@ export function App() {
   function toggleComposer() {
     setComposing(!composing);
     if (composing) return;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({top: 0, behavior: 'smooth'});
     requestAnimationFrame(() =>
       composerRef.current?.querySelector<HTMLElement>('[role="tab"][tabindex="0"]')?.focus({
         preventScroll: true,
@@ -220,20 +220,64 @@ export function App() {
       >
         Skip to main content
       </a>
-      <Sidebar
-        open={sidebarOpen}
-        onToggle={() => setSidebarOpen(!sidebarOpen)}
-        items={[...(pending ? [{ ...pending, searching: true }] : []), ...finished]}
-        currentId={viewId}
-        onSelect={select}
-      />
+
+      {/* Mobile backdrop (only visible below md when sidebar is open) */}
+      {sidebarOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+        />
+      )}
+
+      {/* Sidebar wrapper: hidden when closed; overlay modal on mobile, pushes content on desktop */}
+      {sidebarOpen && (
+        <div className="fixed inset-y-0 left-0 z-50 md:static md:z-auto md:shrink-0">
+          <Sidebar
+            open={sidebarOpen}
+            onToggle={() => setSidebarOpen(false)}
+            items={[...(pending ? [{...pending, searching: true}] : []), ...finished]}
+            currentId={viewId}
+            onSelect={select}
+          />
+        </div>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-[4.5rem] items-center justify-between gap-4 px-4 py-3 sm:px-6 flex-wrap gap-y-2">
-          <button type="button" onClick={() => select(undefined)} className="rounded-lg">
-            <Logo className="h-8 sm:h-12" />
-            <span className="sr-only">SelahSearch home</span>
-          </button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              aria-expanded={sidebarOpen}
+              aria-label={
+                sidebarOpen ? 'Close search history sidebar' : 'Open search history sidebar'
+              }
+              className={`btn btn-ghost relative z-[60] shrink-0 rounded-lg p-2 transition-colors ${sidebarOpen ? 'text-white hover:bg-white/10' : 'text-black hover:bg-black/5'
+                }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+
+            <button type="button" onClick={() => select(undefined)} className="rounded-lg">
+              <Logo className="h-8 sm:h-12" />
+              <span className="sr-only">SelahSearch home</span>
+            </button>
+          </div>
+
           {result && (
             <button
               type="button"
